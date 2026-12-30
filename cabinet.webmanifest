@@ -1,0 +1,3 @@
+{ "name": "Cabinet", "short_name": "Cabinet", "start_url": "/", "scope": "/", "display": "standalone",
+  "background_color": "#f7f1e7", "theme_color": "#f7f1e7",
+  "icons": [ { "src": "/icone.png", "sizes": "180x180", "type": "image/png" } ] }
