@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Liste d'attente">
+<title>Liste d'attente</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:18px/1.4 -apple-system,sans-serif;background:#fff7ed;color:#1c1917}
+main{max-width:760px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:28px;margin:8px 0 16px}
+button,select,input,.lien{font:inherit;min-height:48px;border-radius:12px;border:1px solid #d6d3d1;background:#fff;color:inherit;padding:8px 16px;margin:0 8px 8px 0}
+.lien{display:inline-block;text-decoration:none;line-height:30px}
+.p{background:#c2410c;border-color:#c2410c;color:#fff;font-weight:600}
+.on{background:#ffedd5;border-color:#c2410c}
+.carte{background:#fff;border:1px solid #e7e5e4;border-radius:16px;padding:14px;margin-bottom:12px}
+.urgent{border:2px solid #dc2626}
+.nom{font-size:21px;font-weight:600}
+.info{color:#57534e;margin:4px 0 10px}
+#fond{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);overflow:auto;-webkit-overflow-scrolling:touch;padding:16px}
+form{background:#fff;border-radius:18px;max-width:560px;margin:0 auto;padding:18px}
+label{display:block;margin:10px 0 4px;font-weight:600}
+input[type=text],input[type=tel],form select{width:100%}
+</style></head><body>
+<main>
+<a class="lien" href="index.html">← Accueil</a>
+<h1>Liste d'attente</h1>
+<button class="p" id="ajouter">+ Ajouter un patient</button>
+<div class="carte"><b>Un créneau se libère ?</b><br>
+<select id="fP" aria-label="Praticien"></select><select id="fJ" aria-label="Jour"></select><select id="fM" aria-label="Moment"></select></div>
+<div id="onglets"></div>
+<div id="liste"></div>
+<p><button id="export">Sauvegarder la liste</button><button id="import">Restaurer</button><input type="file" id="fichier" accept=".json,application/json" hidden></p>
+<p class="info">Les noms restent uniquement sur cet iPad. Ne notez ni motif ni pathologie.</p>
+</main>
+<div id="fond"><form id="f">
+<label for="nom">Nom</label><input type="text" id="nom" required autocomplete="off">
+<label for="prenom">Prénom</label><input type="text" id="prenom" required autocomplete="off">
+<label for="tel">Téléphone</label><input type="tel" id="tel" required autocomplete="off">
+<label for="prat">Praticien</label><select id="prat"></select>
+<label>Jours possibles (rien = tous)</label><div id="jours"></div>
+<label>Moment (rien = toute la journée)</label><div id="moments"></div>
+<label>Priorité</label><button type="button" id="urg">Urgent</button>
+<p><button class="p">Enregistrer</button><button type="button" id="annuler">Annuler</button><button type="button" id="suppr">Supprimer</button></p>
+</form></div>
+<script>
+var CLE='listeAttente',PRAT=['Kiné 1','Kiné 2','Kiné 3'],JOURS=['Lun','Mar','Mer','Jeu','Ven','Sam'],MOM=['Matin','Après-midi'];
+var $=function(i){return document.getElementById(i)};
+var data=[],bloque=false,vue='attente',edit=null;
+try{data=JSON.parse(localStorage.getItem(CLE)||'[]')}catch(e){bloque=true;alert("La liste enregistrée est illisible. Restaurez une sauvegarde.")}
+function sauver(){try{localStorage.setItem(CLE,JSON.stringify(data));bloque=false}catch(e){alert("Enregistrement impossible sur cet iPad. Vérifiez que la navigation privée est désactivée.")}}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function options(s,l,vide){s.innerHTML='';[[vide,'']].concat(l.map(function(v){return[v,v]})).forEach(function(o){var e=el('option','',o[0]);e.value=o[1];s.appendChild(e)})}
+options($('fP'),PRAT,'Tous les praticiens');options($('fJ'),JOURS,'Tous les jours');options($('fM'),MOM,'Toute la journée');options($('prat'),PRAT,'Peu importe');
+function puces(id,l){l.forEach(function(v){var b=el('button','',v);b.type='button';b.onclick=function(){b.classList.toggle('on')};$(id).appendChild(b)})}
+puces('jours',JOURS);puces('moments',MOM);$('urg').onclick=function(){this.classList.toggle('on')};
+function choisis(id){return[].slice.call($(id).querySelectorAll('.on')).map(function(b){return b.textContent})}
+function cocher(id,l){[].forEach.call($(id).children,function(b){b.classList.toggle('on',l.indexOf(b.textContent)>-1)})}
+function convient(p){var P=$('fP').value,J=$('fJ').value,M=$('fM').value;
+return(!P||!p.prat||p.prat===P)&&(!J||!p.jours.length||p.jours.indexOf(J)>-1)&&(!M||!p.moments.length||p.moments.indexOf(M)>-1)}
+function ordre(a,b){return(b.urgent-a.urgent)||(a.date-b.date)}
+function afficher(){
+var o=$('onglets');o.innerHTML='';
+[['attente','En attente'],['contacte','Contactés'],['place','Placés']].forEach(function(v){
+var n=data.filter(function(p){return p.statut===v[0]}).length;var b=el('button',vue===v[0]?'on':'',v[1]+' ('+n+')');b.onclick=function(){vue=v[0];afficher()};o.appendChild(b)});
+var L=$('liste');L.innerHTML='';
+var l=data.filter(function(p){return p.statut===vue&&convient(p)}).sort(ordre);
+if(!l.length)L.appendChild(el('p','info','Personne ici pour le moment.'));
+l.forEach(function(p,i){
+var c=el('div','carte'+(p.urgent?' urgent':''));
+c.appendChild(el('div','nom',(i+1)+'. '+p.nom.toUpperCase()+' '+p.prenom+(p.urgent?' · URGENT':'')));
+c.appendChild(el('div','info',p.tel+' · '+(p.prat||'Peu importe')+' · '+(p.jours.join(', ')||'Tous les jours')+' · '+(p.moments.join(', ')||'Journée')+' · inscrit le '+new Date(p.date).toLocaleDateString('fr-FR')));
+var num=p.tel.replace(/[^0-9+]/g,'');
+[['Appeler','tel:'],['SMS','sms:']].forEach(function(x){var a=el('a','lien',x[0]);a.href=x[1]+num;c.appendChild(a)});
+function action(t,f){var b=el('button','',t);b.onclick=f;c.appendChild(b)}
+function statut(s){return function(){p.statut=s;sauver();afficher()}}
+if(p.statut==='attente')action('Contacté',statut('contacte'));
+if(p.statut!=='place')action('Placé',statut('place'));
+if(p.statut!=='attente')action('Remettre en attente',statut('attente'));
+action('Modifier',function(){ouvrir(p)});
+L.appendChild(c)})}
+function ouvrir(p){edit=p;$('f').reset();
+['nom','prenom','tel','prat'].forEach(function(k){$(k).value=p?p[k]:''});
+cocher('jours',p?p.jours:[]);cocher('moments',p?p.moments:[]);$('urg').classList.toggle('on',!!(p&&p.urgent));
+$('suppr').style.display=p?'':'none';$('fond').style.display='block'}
+function fermer(){$('fond').style.display='none'}
+$('ajouter').onclick=function(){ouvrir(null)};$('annuler').onclick=fermer;
+$('suppr').onclick=function(){if(confirm('Supprimer définitivement ce patient ?')){data.splice(data.indexOf(edit),1);sauver();fermer();afficher()}};
+$('f').onsubmit=function(e){e.preventDefault();
+if(bloque){alert("Restaurez d'abord une sauvegarde pour ne pas écraser l'ancienne liste.");return}
+var p=edit||{date:Date.now(),statut:'attente'};
+['nom','prenom','tel','prat'].forEach(function(k){p[k]=$(k).value.trim()});
+p.jours=choisis('jours');p.moments=choisis('moments');p.urgent=$('urg').classList.contains('on');
+if(!edit)data.push(p);sauver();fermer();afficher()};
+['fP','fJ','fM'].forEach(function(i){$(i).onchange=afficher});
+$('export').onclick=function(){
+var nom='liste-attente-'+new Date().toISOString().slice(0,10)+'.json',t=JSON.stringify(data);
+try{var f=new File([t],nom,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(){});return}}catch(e){}
+var a=el('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=nom;document.body.appendChild(a);a.click();a.remove()};
+$('import').onclick=function(){$('fichier').click()};
+$('fichier').onchange=function(){var f=this.files[0],champ=this;if(!f)return;var r=new FileReader();
+r.onload=function(){try{var d=JSON.parse(r.result);
+if(!Array.isArray(d)||!d.every(function(p){return p&&typeof p.nom==='string'&&typeof p.prenom==='string'&&typeof p.tel==='string'&&Array.isArray(p.jours)&&Array.isArray(p.moments)}))throw 0;
+if(confirm('Remplacer la liste actuelle par cette sauvegarde ?')){data=d;sauver();afficher()}}catch(e){alert("Ce fichier n'est pas une sauvegarde valide.")}champ.value=''};
+r.readAsText(f)};
+afficher();
+</script></body></html>
