@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/odyssee", "destination": "https://odyssee-sante.vercel.app/" },
+    { "source": "/assets/:chemin*", "destination": "https://odyssee-sante.vercel.app/assets/:chemin*" },
+    { "source": "/api/:chemin*", "destination": "https://odyssee-sante.vercel.app/api/:chemin*" }
+  ]
+}
